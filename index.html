@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Duygu Odaklı Soru Oyunu</title>
+  <script defer src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --accent: #38bdf8;
+      --accent-2: #22c55e;
+      --warn: #f59e0b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+    }
+
+    * {
+      box-sizing: border-box;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: linear-gradient(135deg, #0f172a, #1e1b4b);
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 820px;
+      background: var(--card);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 20px;
+      padding: 24px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: 1.6rem;
+    }
+
+    .subtitle {
+      margin: 0 0 20px;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+
+    .top-grid {
+      display: grid;
+      grid-template-columns: 280px 1fr;
+      gap: 20px;
+      align-items: start;
+      margin-bottom: 20px;
+    }
+
+    @media (max-width: 700px) {
+      .top-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .camera-box {
+      position: relative;
+      background: #090d16;
+      border-radius: 14px;
+      overflow: hidden;
+      aspect-ratio: 4 / 3;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    video, canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transform: scaleX(-1);
+    }
+
+    .status-panel {
+      background: rgba(15, 23, 42, 0.65);
+      border-radius: 14px;
+      padding: 16px;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      margin-bottom: 12px;
+      background: rgba(56, 189, 248, 0.15);
+      color: var(--accent);
+    }
+
+    .badge.sad {
+      background: rgba(245, 158, 11, 0.18);
+      color: #fcd34d;
+    }
+
+    .badge.happy {
+      background: rgba(34, 197, 94, 0.18);
+      color: #86efac;
+    }
+
+    .score-row {
+      display: flex;
+      gap: 16px;
+      margin: 10px 0 14px;
+      font-size: 0.95rem;
+    }
+
+    .manual-controls {
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .manual-controls small {
+      display: block;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-weight: 600;
+      transition: transform 0.12s ease, opacity 0.15s ease;
+    }
+
+    button:hover {
+      transform: translateY(-1px);
+    }
+
+    button:active {
+      transform: translateY(0);
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #082f49;
+    }
+
+    .btn-happy {
+      background: var(--accent-2);
+      color: #052e16;
+    }
+
+    .btn-sad {
+      background: var(--warn);
+      color: #451a03;
+    }
+
+    .btn-ghost {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text);
+    }
+
+    .question-card {
+      background: rgba(15, 23, 42, 0.75);
+      border-radius: 16px;
+      padding: 22px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .question-text {
+      font-size: 1.2rem;
+      line-height: 1.5;
+      margin: 0 0 18px;
+    }
+
+    .options {
+      display: grid;
+      gap: 10px;
+    }
+
+    .option-btn {
+      text-align: left;
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text);
+      padding: 12px 16px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .option-btn:hover {
+      background: rgba(56, 189, 248, 0.16);
+      border-color: var(--accent);
+    }
+
+    .feedback {
+      margin-top: 14px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: rgba(56, 189, 248, 0.12);
+      color: #e0f2fe;
+      display: none;
+      line-height: 1.45;
+    }
+
+    .actions {
+      margin-top: 16px;
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <h1>Yüz Tanımalı Duygu Oyunu</h1>
+    <p class="subtitle">
+      Kameradaki yüz ifadenize göre oyun yönlenir: üzgün görünüyorsanız moral veren sorular, mutluysanız faydalı bilgi/üretkenlik soruları gelir.
+    </p>
+
+    <div class="top-grid">
+      <div class="camera-box">
+        <video id="video" autoplay muted playsinline></video>
+        <canvas id="overlay"></canvas>
+      </div>
+
+      <div class="status-panel">
+        <div id="moodBadge" class="badge">Durum: Başlatılıyor...</div>
+        <div id="statusText">Modeller ve kamera hazırlanıyor.</div>
+
+        <div class="score-row">
+          <div>Puan: <strong id="score">0</strong></div>
+          <div>Soru: <strong id="qCount">0</strong></div>
+        </div>
+
+        <div class="actions">
+          <button id="startCamBtn" class="btn-primary">Kamerayı Başlat / Yenile</button>
+          <button id="lockMoodBtn" class="btn-ghost">Duyguyu Kilitle</button>
+        </div>
+
+        <div class="manual-controls">
+          <small>Kamera yoksa veya test etmek isterseniz mod seçin:</small>
+          <div class="actions">
+            <button id="forceSadBtn" class="btn-sad">Üzgün Modu</button>
+            <button id="forceHappyBtn" class="btn-happy">Mutlu Modu</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="question-card">
+      <p id="questionText" class="question-text">
+        Yüz ifadeniz algılandığında veya bir mod seçtiğinizde ilk soru burada görünecek.
+      </p>
+      <div id="optionsBox" class="options"></div>
+      <div id="feedbackBox" class="feedback"></div>
+      <div class="actions">
+        <button id="nextBtn" class="btn-primary" style="display: none;">Sonraki Soru</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const MODEL_URL = "https://justadudewhohacks.github.io/face-api.js/models";
+
+    const sadQuestions = [
+      {
+        q: "Bugün seni en çok gülümsetebilecek küçük anı hangisi olurdu?",
+        options: [
+          "Sevdiğim bir şarkıyı son ses açıp eşlik etmek",
+          "Kısa bir yürüyüş ve temiz hava almak",
+          "Eski, komik bir anıyı hatırlamak"
+        ],
+        note: "Küçük molalar zihindeki yükü hafifletir. Kendine bugün biraz nazik davran."
+      },
+      {
+        q: "Şu an elinde sihirli bir buton olsa hangi küçük iyileştirmeyi yapardın?",
+        options: [
+          "Zorlayan bir işi yarına ertelemek",
+          "Sıcak bir içecek ve rahat bir koltuk",
+          "Güvendiğim biriyle kısa bir sohbet"
+        ],
+        note: "Her şeyi tek seferde çözmek zorunda değilsin; adım adım ilerlemek yeterli."
+      },
+      {
+        q: "Zor zamanlarda seni en iyi toparlayan şey nedir?",
+        options: [
+          "Sadece dinlenmek ve ekranlardan uzaklaşmak",
+          "Küçük bir hedef seçip başarmak",
+          "Mizah veya ilham veren bir hikaye okumak"
+        ],
+        note: "Duygular geçicidir; bugünkü bulutlu hava yarın açabilir."
+      }
+    ];
+
+    const happyQuestions = [
+      {
+        q: "Modun yüksekken bugün hangi faydalı adımı atmak en yüksek etkiyi yaratır?",
+        options: [
+          "Birikmiş en kritik işi 25 dakikada tamamlamak",
+          "Yeni bir kavram veya beceri öğrenmek",
+          "Başka birine destek olup işini kolaylaştırmak"
+        ],
+        note: "Yüksek enerjiyi tek bir net hedefe yönlendirmek kalıcı üretim sağlar."
+      },
+      {
+        q: "Verimli bir öğrenme oturumu için hangi yöntemi seçersin?",
+        options: [
+          "Öğrendiğimi kendi cümlelerimle özetlemek",
+          "Küçük bir uygulama veya örnek çözmek",
+          "Konuyu başkasına anlatıyormuş gibi yapılandırmak"
+        ],
+        note: "Aktif hatırlama ve uygulama, pasif okumadan çok daha kalıcıdır."
+      },
+      {
+        q: "Bugün kazanacağın iyi bir alışkanlık hangisi olabilir?",
+        options: [
+          "Yarınki ilk adımı bugünden planlamak",
+          "Ekran süresini bilinçli sınırlandırmak",
+          "Düzenli su ve hareket molası vermek"
+        ],
+        note: "Küçük ama tutarlı alışkanlıklar uzun vadede en büyük farkı yaratır."
+      }
+    ];
+
+    const video = document.getElementById("video");
+    const canvas = document.getElementById("overlay");
+    const moodBadge = document.getElementById("moodBadge");
+    const statusText = document.getElementById("statusText");
+    const scoreEl = document.getElementById("score");
+    const qCountEl = document.getElementById("qCount");
+    const questionText = document.getElementById("questionText");
+    const optionsBox = document.getElementById("optionsBox");
+    const feedbackBox = document.getElementById("feedbackBox");
+    const nextBtn = document.getElementById("nextBtn");
+
+    const startCamBtn = document.getElementById("startCamBtn");
+    const lockMoodBtn = document.getElementById("lockMoodBtn");
+    const forceSadBtn = document.getElementById("forceSadBtn");
+    const forceHappyBtn = document.getElementById("forceHappyBtn");
+
+    let modelsLoaded = false;
+    let detectionTimer = null;
+    let currentMood = null; // "sad" | "happy"
+    let moodLocked = false;
+    let score = 0;
+    let qCount = 0;
+    let usedSad = new Set();
+    let usedHappy = new Set();
+
+    async function loadModels() {
+      if (modelsLoaded) return;
+      statusText.textContent = "Yüz tanıma modelleri yükleniyor...";
+      await Promise.all([
+        faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
+        faceapi.nets.faceExpressionNet.loadFromUri(MODEL_URL)
+      ]);
+      modelsLoaded = true;
+      statusText.textContent = "Modeller hazır.";
+    }
+
+    async function startCamera() {
+      try {
+        await loadModels();
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: "user" },
+          audio: false
+        });
+        video.srcObject = stream;
+        statusText.textContent = "Kamera aktif, yüz ifadesi taranıyor...";
+        startDetectionLoop();
+      } catch (err) {
+        statusText.textContent = "Kamera açılamadı. Üzgün veya Mutlu mod butonlarını kullanabilirsiniz.";
+      }
+    }
+
+    function mapExpressionToMood(expressions) {
+      if (!expressions) return null;
+      const sadScore = (expressions.sad || 0) + (expressions.fearful || 0);
+      const happyScore = expressions.happy || 0;
+
+      if (happyScore >= 0.45 && happyScore >= sadScore) {
+        return "happy";
+      }
+      if (sadScore >= 0.35 && sadScore > happyScore) {
+        return "sad";
+      }
+      return null;
+    }
+
+    function applyMood(newMood, sourceLabel = "Kamera") {
+      if (!newMood || moodLocked) return;
+      const moodChanged = newMood !== currentMood;
+      currentMood = newMood;
+
+      if (currentMood === "sad") {
+        moodBadge.textContent = `Duygu: Üzgün / Moral Gerekli (${sourceLabel})`;
+        moodBadge.className = "badge sad";
+        statusText.textContent = "Moral yükseltici ve rahatlatıcı sorular aktif.";
+      } else {
+        moodBadge.textContent = `Duygu: Mutlu / Enerjik (${sourceLabel})`;
+        moodBadge.className = "badge happy";
+        statusText.textContent = "Üretkenlik ve faydalı gelişim soruları aktif.";
+      }
+
+      if (moodChanged || optionsBox.children.length === 0) {
+        renderNextQuestion();
+      }
+    }
+
+    function pickQuestion(mood) {
+      const pool = mood === "sad" ? sadQuestions : happyQuestions;
+      const used = mood === "sad" ? usedSad : usedHappy;
+
+      if (used.size >= pool.length) {
+        used.clear();
+      }
+
+      let idx = Math.floor(Math.random() * pool.length);
+      while (used.has(idx)) {
+        idx = (idx + 1) % pool.length;
+      }
+      used.add(idx);
+      return pool[idx];
+    }
+
+    function renderNextQuestion() {
+      if (!currentMood) return;
+      const item = pickQuestion(currentMood);
+      qCount += 1;
+      qCountEl.textContent = qCount;
+
+      questionText.textContent = item.q;
+      optionsBox.innerHTML = "";
+      feedbackBox.style.display = "none";
+      feedbackBox.textContent = "";
+      nextBtn.style.display = "none";
+
+      item.options.forEach((opt) => {
+        const btn = document.createElement("button");
+        btn.className = "option-btn";
+        btn.textContent = opt;
+        btn.addEventListener("click", () => {
+          score += 10;
+          scoreEl.textContent = score;
+          feedbackBox.textContent = item.note;
+          feedbackBox.style.display = "block";
+          nextBtn.style.display = "inline-block";
+          Array.from(optionsBox.children).forEach((b) => (b.disabled = true));
+        });
+        optionsBox.appendChild(btn);
+      });
+    }
+
+    function startDetectionLoop() {
+      if (detectionTimer) clearInterval(detectionTimer);
+
+      video.addEventListener("play", () => {
+        const displaySize = { width: video.clientWidth, height: video.clientHeight };
+        faceapi.matchDimensions(canvas, displaySize);
+      });
+
+      detectionTimer = setInterval(async () => {
+        if (video.paused || video.ended || !modelsLoaded) return;
+
+        const detection = await faceapi
+          .detectSingleFace(video, new faceapi.TinyFaceDetectorOptions())
+          .withFaceExpressions();
+
+        const ctx = canvas.getContext("2d");
+        canvas.width = video.clientWidth;
+        canvas.height = video.clientHeight;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        if (detection) {
+          const resized = faceapi.resizeResults(detection, {
+            width: canvas.width,
+            height: canvas.height
+          });
+          faceapi.draw.drawDetections(canvas, resized);
+          const detectedMood = mapExpressionToMood(detection.expressions);
+          if (detectedMood) {
+            applyMood(detectedMood, "Yüz Tanıma");
+          }
+        }
+      }, 900);
+    }
+
+    startCamBtn.addEventListener("click", startCamera);
+
+    lockMoodBtn.addEventListener("click", () => {
+      moodLocked = !moodLocked;
+      lockMoodBtn.textContent = moodLocked ? "Kilidi Aç" : "Duyguyu Kilitle";
+      statusText.textContent = moodLocked
+        ? "Mevcut duygu modu kilitlendi; sorular yüz ifadesiyle değişmez."
+        : "Duygu kilidi açıldı; yüz ifadesi tekrar takip ediliyor.";
+    });
+
+    forceSadBtn.addEventListener("click", () => {
+      applyMood("sad", "Manuel");
+    });
+
+    forceHappyBtn.addEventListener("click", () => {
+      applyMood("happy", "Manuel");
+    });
+
+    nextBtn.addEventListener("click", renderNextQuestion);
+
+    // Sayfa açıldığında otomatik başlatmayı dener
+    startCamera();
+  </script>
+</body>
+</html>
